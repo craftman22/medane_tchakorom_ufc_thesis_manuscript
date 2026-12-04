@@ -1,4 +1,4 @@
-\chapter{Parallel iterations (temporary title)}
+\chapter{The asynchronous model}
 
 \todo{partie synchrone et partie asynchrone}
 
@@ -58,7 +58,7 @@ The asynchronous iteration and asynchronous communication scheme also called the
 
 Assuming communications are now asynchronous and consequently free to be performed at any level of the algorithm, one can legitimately ask for performances purposes, when, where to send or receive data, and how to group data for efficient communication. Theses questions lead to a practical classification of AIAC algorithms in two classes: Semi-flexible communication AIAC and flexible communication AIAC models.
 
-\subsubsection{Semi-flexible communication}
+\subsection{Semi-flexible communication}
 
 
 Semi-flexible communication refers to AIAC algorithms that has some restrictions over communication behavior, whether on the sender computing unit or on the receiver computing unit. This difference actually leads to two distincts sub-classes:
@@ -90,7 +90,7 @@ Semi-flexible communication refers to AIAC algorithms that has some restrictions
 \end{figure}
 
 
-\subsubsection{Flexible communication}
+\subsection{Flexible communication}
 
 The flexible communication scheme allow every computing unit to send data dependencies as soon as available on the sender side, and the on the receiver side, receive and integrate in the same iterations the new data available.Figure~\ref{fig:AIAC-flexible} illustrates this behavior.
 
@@ -108,9 +108,9 @@ The flexible communication scheme allow every computing unit to send data depend
 
 \todo{detection de convergence centralisé classique + detection de convergence distributé comme dans le livre}
 
-\section{Programming environments}
-\subsection{Dedicated programming environments}
-\subsection{Non-dedicated programming environments}
+% \section{Programming environments}
+% \subsection{Dedicated programming environments}
+% \subsection{Non-dedicated programming environments}
 
 
 \section{Conclusion}

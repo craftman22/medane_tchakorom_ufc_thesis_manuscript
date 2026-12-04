@@ -1,16 +1,13 @@
-\chapter{Parallel architectures}
+\chapter{Parallel architectures and distributed computing}
 
 
 
 \section{Introduction}
 
 Parallel architectures refer to computer system designs that enable simultaneous execution of multiple instructions, exploiting
-concurrency and parallelism, unlike first generation of computer architectures.  Back to early development of computer architectures, single-core machine were the norm. They were just able of doing sequential execution, gradually facing performance-wall and power-wall. A paradigm shift occurs in 2005, where multi-core machine became mainstream…..
+concurrency and parallelism, unlike first generation of computer architectures.  Back to early development of computer architectures, single-core machine were the dominant. They were just able of doing sequential execution, gradually facing performance-wall and power-wall. A paradigm shift occurs in 2005, where multi-core machine became mainstream. Along this development, another paradigm of hardware infrastructure design based on croissant need of computing power emerged: Clustering. Clustering is a form of aggregation of multiple computing units, linked by a network. This approach increases the computing power of the group of computing units and enables more and more workloads on nodes. In order to manage this computing power from the perspective of software creators or users, it clearly appears that a new paradigm was necessary: Distributed computing. 
 
-In section 1, we are going to explore the different taxonomies for parallel architectures highlighting from the perspective of an HPC performance engineer the strengths , limitations and necessary trade-off when it comes to exploit hardware parallelism through programming. Section 2 will be devoted to programming models that gradually arise from parallel architecture development, how they ease development, what are their limitations and potential thread off based on the final development goal.
-
-
-(different perspectives sum up to show feasibility, performance expectations and algorithm-hardware best match)
+In section 1, we are going to explore the different taxonomies for parallel architectures highlighting their strengths, limitations and necessary trade-off when it comes to exploit hardware parallelism through programming. Section 2 will be devoted to distributed computing, exploring best match between hardware and workload distribution, limitations and potential thread off based on the final development goal.
 
 \section{Parallel architectures taxonomies and design}
 
@@ -39,7 +36,7 @@ However, performance can collapses with irregular sparsity patterns or divergent
 
 \end{description}
 
-\hl{peut etre une phrase de transition ici}
+% \hl{peut etre une phrase de transition ici}
 
 
 
@@ -89,21 +86,132 @@ Distributed clusters span multiples sites and heteregeneous networks. Communicat
 
 \end{description}
 
+\section{Distributed computing}
 
-\section{Programming models}
+% Introduction (put the description of distributed computing model here)
+
+
+The above taxonomies give a broader view of hardware classification based on different different characteristics, when it comes to parallel computing. These classifications serve as compass in order to target the type of architecture that this thesis should focus on, based on thesis goals. To summarize, in order to show off gains from our iterative method, we focus on distributed-memory systems, i.e clusters of multicore nodes connected by an interconnection network, in particular Grid'50000 testbed used for the experiments of Part II.
+
+Furthermore, on this type of system, centralized computing paradigm is no longer applicable. Indeed, those types of systems are characterized are different sets of processes each owning private memory which cooperate only by exchanging messages. These sets of processes share no global clock, may run at different speeds and are connected through heterogeneous links that may carry different loads and have different speed of transmission based on their own characteristics. Therefore, a choice of hardware architecture is only the first step in the process of setting an experiment environment. The second one consists in deciding how computation and communication should interleave when an algorithm run on hardware choice. This is the object of distributed computing. 
+
+The sub-sections below developed notions that determine the behavior of iterative solver on distributed platforms and on which asynchronous method developed in part II rely. The last sub-section synthesise these observations so the reader could refer to it at any moment. 
+
+
+
+\subsection{The distributed computing model}
+
+In a distributed hardware design setting, nodes (set of machines) are independent and own their private memory while they are all linked by a network. While different load of computation can be done autonomously by each node, work organisation required data sharing over network. We call this process of data sharing message passing. To sum up, three properties intimately tied to distributed system shape the programs that run on them.
 
 \begin{description}
-\item [Shared Memory (Threads) model] Model where memory is shared across multiple tasks (threads or processes) and directly write/read the same memory locations. Synchronization primitive coordinate access and prevent race conditions when tasks update shared data. Examplified by POSIX Threads (low-level) and OpenMP (high-level).
+    \item[Message passing] At any time \textit{t} of the execution process, any node (process or set of processes) only hold data it's received from other nodes at time \textit{t-1}. Therefore, each node only holds the state of sender nodes from earlier time.
+    
+    \item[No global clock] The global state of the node i.e data owned by each node is never entirely available on a chosen node at instant \textit{t}. Reason behind is that nodes do not share a common notion of time. Only reconstruction via collecting and gathering messages from all node enable a global view of the system.
 
-\item [Distributed Memory (Message Passing) Model] This model assumes parallel tasks owns their private memory and tasks communicate by explicitely sending and receiving messages over a network. The de-facto standard implementation is the Message Passing Interface (MPI).  
+    
+    \item[Variable speed and delays]  Nodes may progress at different speed whereas messages delivery status and time dependency between nodes is not predictable. Causes of this behavior on large distributed systems such as Grid'5000 lie in computing power - newer generations of processors may perform better on a given task than older one - and workload differences, network links variable technology and topology. 
 
-\item [Data Parallel Model] This model incur that data is distributed across parallel tasks and performing the same operation on different part of the data simultaneously. Example: High Performance Fortran , MapReduce
 
-\item [Hybrid Model (MPI + X)]
+    This properties put together apply directly to a domain decomposition solver. Each node holds part of the domain (sub-domain) and need at each iteration, data from it's neighbors on the interface. Availability of this data on the node is realised by arriving message from neighbors node that can be delayed. The global view of the iterative process is then the result of aggregation of different messages dated heterogeneously.  
 
-\item[Task Parallel model + PGAS model + Actor model ] 
-
+    % Bertsekas and Tsitsiklis \cite{BertsekasTsitsiklis1989} developed numerical methods in this distributed setting, and their treatment remains a standard reference for the link between execution model and convergence analysis.
+    
 \end{description}
+
+
+\subsection{Message passing: MPI implementation}
+
+The Message Passing Interface (MPI) is a standardize, portable specification for parallel computing. MPI specification organize set of processes by affecting each one a global rank and a communicator. Note that one communicator can contain all or a subset of the ranked processes. Communications between processes are of three types, classified based on the constraints they set on involved-process progress.
+
+\begin{description}
+
+    \item[Point-to-point communication] This communication type involves two processes exchanging one message, a sender and a receiver. Two modes are distinguished: Blocking and non-blocking point-to-point communication. During a blocking exchange, the sending routine returns once the send buffer can be reused, and the blocking receive routine returns when the message arrives. As suggested by the second mode name, non-blocking exchange returns immediately after routine execution ( \textit{MPI\_Isend}, \textit{MPI\_Irecv} ), enabling non-blocking execution flow and therefore communication and computation overlap. Furthermore, checking completion of this routine is done by testing for message arrival ( \textit{MPI\_Test} ) or waiting for it's arrival ( \textit{MPI\_Wait} ).
+
+    
+    \item[Collective communication] This type of communication involves all the processes inside a communicator (e.g \textbf{MPI\_COMM\_WORLD} ). A global barrier or a global reduction are practical example. A blocking collective routine (e.g \textit{MPI\_Allreduce})can not returns until all the processes involved has joined it. It's conterpart, the non-blocking collective (e.g \textit{MPI\_Iallreduce}) introduced in \textbf{MPI-3} decouple the start of the operation from it's completion while the result is only available when all the processes has joined.
+
+
+    \item[One-sided communication(Remote memory access)] Enable a process to access (read and write) remote window memory from another process (\textit{MPI\_Put, MPI\_Get}) without a matching call on the target side. 
+    
+
+    % Glusa2020 Scalable asynchronous domain decomposition solvers
+
+    % Un petit texte ici sur petsc et le fait que ses vecteurs et matrices sont distribués sur plusieurs processus, de sorte que chaque vector inner product and norms involve globale reduction. paragraphe peut referencer le manuel de petsc
+    
+\end{description}
+
+
+\subsection{Synchronous VS asynchronous}
+% [1] C. Dwork, N. Lynch, and L. Stockmeyer, “Consensus in the presence of partial synchrony,” J. ACM, vol. 35, no. 2, pp. 288–323, Apr. 1988, doi: 10.1145/42282.42283.
+
+As it's usually the case in science, some terms exhibit different definitions upon the perspective and goals of the user. This rule apply to synchronous and asynchronous concepts. We deliberately narrow our definitions to the context of this thesis and present the distributed computing and the numerical analysis point of views.
+
+In \textbf{distributed computing}, the terms mentioned above describe timing assumptions about execution. Let's consider a given distributed system with two characteristics: The time for a message to be delivered from one process to another and the time corresponding to the relative process speeds. In a synchronous setting, this two values are bounded respectively by $\Phi$ and $\Delta$ (citation ici), whereas the asynchronous counterpart has no bounding values. In between lies the partially synchronous model, where both $\Phi$ and $\Delta$ exist, but are unknown; or only hold after some time. (meme citation ici).
+
+In \textbf{numerical analysis}, the terms refer to the iteration itself. Let's consider a fixed-point problem $x=G(x)$ where the unknown is partitioned among $p$ processors, each holding a block of $x$ : $x = (x_1,\dots,x_p)$. The synchronous iteration setting, every block of the iterate - ($x^{(k+1)}$) - at step $k+1$ is computed with all previous data from iterate at step $k$ - $x^{(k)}$ - that it depends on. Further, this means each process must wait and receive messages from other processes. In asynchronous iteration, by contrast, each process computes it's block of iterate $x^{(k+1)}$ with the most recent message it has at disposal. As no process is required to wait for other processes, those messages can originate from earlier steps, older than step $k$. A mathematical expression for describing asynchronous iteration can expressed as follows \cite{}:   
+
+\[
+x_i^{k+1} =
+\begin{cases}
+  G_i (x_1^{s_1(k)},\dots,x_p^{s_p(k)}) & \text{if } i \in J_k, \\
+  x_i^k & \text{otherwise.}
+\end{cases}
+\]
+
+where $J_k$ is the set of blocks updated at step $k$, and $s_j(k) \leq k$ is the step at which the value of block $j$ was last updated. $k - s_j(k)$ represent delays in time. The existence of those delays explain why successive asynchronous iterates differ from their synchronous counterparts. This rises questions about mathematical convergence of asynchronous iterative methods even when the synchronous method is proved to be convergent. Some assumptions are therefore necessary in order to prove and guarantee mathematical convergence (e.g. bound delays).
+
+In the rest of this thesis, synchronous and asynchronous terms refer to their numerical definition unless stated otherwise.
+
+\subsection{Synchronicity cost in parallel iterative methods}
+
+In a distributed computing environment where each node hold private memory and only exchange message through communication with other nodes, the Bulk Synchronous Parallel (BSP) proposed by Valiant in 1990 \cite{} is a great of use. BSP is a model for structuring parallel programs and easily access their estimated cost on paper. The model run on $p$ nodes in distributed setting, and proceed as as series of superstep. Every step has three phases:
+\begin{itemize}
+    \item Local computation: Each node only works with data it already has at disposal in it's own memory.
+    \item Communication : Nodes send messages to each other, while messaging are guaranteed to be arrived only at the end of the superstep. 
+    \item Barrier synchronization: Every node must wait until all nodes involved in the execution reach the barrier, then and only then the next superstep can start.
+\end{itemize}
+
+BSP act like a an abstraction that algorithm designers and hardware builders can target. In Domain Decomposition algorithms for example, the superstep consist in local solving per subdomain (local computation), an exchange of interface data with neighbors (communication) and a global reduction (barrier synchronization) in order to compute residual norm. This last step is replaced with inner dot products when it comes to Krylov methods. Message exchange between two nodes time cost can be model as follows:
+
+\[T(m)=\alpha + \beta * m\]
+
+Where $\alpha$ is the latency and $\beta$ the inverse of the bandwidth. From that point, and considering that message exchange of interface data between a node and it's neighbors only involves a subset of $p$ processors, the number of message is bounded and therefore neighbors exchanges are cheap.  Global reduction, by constrast, involves all $p$ processors and it's latency term grows like $\log(p)$ \cite{}.
+
+The dominant cost is not in the communication itself, but in waiting. In fact when $p$ processors are involved in execution, the cost of a superstep is the maximum of the time per-process to reach the barrier. Furthermore, the hardware settings in distributed computing tend to involve heterogeneous generation of computers; while OS noise, load imbalance and other fluctuations due to the system tend to increase this maximum. 
+
+Krylov methods tend to limit scalability due to their need of global synchronization point. For example, conjugate gradient requires two inner products at each superstep, while GMRES need of growing number of them to orthogonalize each new basis vector \cite{saad}. Therefore, some research direction entirely remove Krylov method, giving up the acceleration, while building an all asynchronous domain decomposition algorithm that can forgo GMRES at large scale \cite{Glusa2020}.
+
+Litterature review can be summarize in two perspectives when it comes to combine domain decomposition algorithms with Krylov acceleration. 
+
+\begin{itemize}
+    \item Synchronous model: The cost of synchronisation is keeped but reduced by involving variants of Krylov methods base on pipeline and communication-avoidence. \cite{}
+    \item Asynchronous model: This counterpart removes the synchronization entirely on behalf of fully asynchronous fixed point iterations and slow convergence. 
+\end{itemize}
+
+Our work lies between those two point of views: Retaining acceleration induce by residual minimization method while reducing or avoiding global synchronization.
+
+\subsection{Global state and termination in distributed systems}
+
+
+
+
+
+\subsection{Synthesis}
+
+% \section{Programming models}
+
+% \begin{description}
+% \item [Shared Memory (Threads) model] Model where memory is shared across multiple tasks (threads or processes) and directly write/read the same memory locations. Synchronization primitive coordinate access and prevent race conditions when tasks update shared data. Examplified by POSIX Threads (low-level) and OpenMP (high-level).
+
+% \item [Distributed Memory (Message Passing) Model] This model assumes parallel tasks owns their private memory and tasks communicate by explicitely sending and receiving messages over a network. The de-facto standard implementation is the Message Passing Interface (MPI).  
+
+% \item [Data Parallel Model] This model incur that data is distributed across parallel tasks and performing the same operation on different part of the data simultaneously. Example: High Performance Fortran , MapReduce
+
+% \item [Hybrid Model (MPI + X)]
+
+% \item[Task Parallel model + PGAS model + Actor model ] 
+
+% \end{description}
 
 
 % \subsection{Progress models}
@@ -146,7 +254,7 @@ Distributed clusters span multiples sites and heteregeneous networks. Communicat
 % Progress-friendly algorithm restructuring
 % Task decomposition and looser synchronization — reduce global barriers & large blocking regions.
 
-\section{Future directions}
+% \section{Future directions}
 
 
 \section{Conclusion}
