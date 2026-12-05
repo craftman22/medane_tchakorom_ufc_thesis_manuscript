@@ -192,11 +192,45 @@ Our work lies between those two point of views: Retaining acceleration induce by
 
 \subsection{Global state and termination in distributed systems}
 
+% Summary:
+% https://www.geeksforgeeks.org/operating-systems/distributed-snapshots-in-distributed-system/
+
+% Au sein des systèmes distribués, ou chaque noeud travail de façon independante et ne rend compte de son état qu'avec l'échange de messages avec d'autres noeuds, noeuds qui plus est n'ont aucune notion de temporalité commune, il est difficile d'avoir un rendu conhérent de l'état de l'ensemble du système. 
+
+% Qu'est ce que Lamport montre dans son premier article ???
+% Il formalise le concept de "happened-before" et montre que des horloges logiques permettent d'ordonner les evenements se produisant dans le système distribué en accord avec l'ordre suggéré par le principe de causalité.
+
+% Qu'est ce qu'un etat global consistant: un état global consistant d'un système distribué est un état qui enregistre à la fois les messages arrivés sur les noeuds, mais également leur départ de leur noeud d'origine.
+
+
+% Algorithme de chandy-lamport: propose une méthode afin de capturer un état global consistant d'un système distribué en concurrence avec les calculs s'operant sur chaque noeud: pour résumer, des marqueurs specials sont envoyés à chaque noeud dans un ordre FIFO, leur precisant quand commencer l'enregistrement de leur etat local et quels messages sont encore en transit dans les inter-connections. 
+
+% La detection de convergence d'un algorithme dans un système distribué est un problème très proche du problème de capture d'un état global consistant. En effet, la convergence d'un algorithme marque normalement la fin de l'exécution de cet algorithme, et l'arrêt du calcul de chaque noeud, déterminer que cet état global particulier est atteint est une nécessité pour l'implémentation des algorithmes sur les systèmes distribués. Plus loin encore, les algorithmes asynchrones présentant la particularité de ne jamais autoriser une synchronisation entre tous les noeuds sous forme de barriere, doivent pouvoir determiner quand s'arrêter.
+
+% Pour résoudre ce problème, deux propositions de solutions se dégagent de la littérature. La première suggere d'inférer l'état global sur la base de la persistence d'un état local de convergence, tandis que la séconde propose une capture de l'état global du système sans pour autant oter la grande partie du bénéfice de l'absence de barriere dans un algorithme asynchrone. Nous visiterons en details chacune de ces perspectives dans le chapitre 4 portant sur le model asynchrone appliqué aux algorithmes itératifs.
 
 
 
 
 \subsection{Synthesis}
+
+% Les solveurs itératifs dans une environnement de calcul distribué doivent, sur la base de nos écrits qui précèdent, respecter un certain nombre de critères afin d'exploiter de manière efficiente les ressources à leur disposition:
+
+% Regle 1 - Pas de synchronisation globale durant une itération: En effet, comme nous l'avons vu précédemment, l'hétérogénéité des systèmes distribués ainsi que la distribution des charges de travail contraint l'ensemble du système, en cas de synchronisation globale à avancer au rythme du noeud le plus lent
+
+% Regle 2 - Robuste face à la variabilité des retards de messages: Les noeuds ayant des vitesses de calcul différents, les messages echangés peuvent arriver dans n'importe quel ordre et avec des retards variés. Un solveur devrait pouvoir garantir la convergence de sa méthode avec pour seule garantie que la limite de delivrance des messages est majorée par une valeur connue ou inconnue.
+
+% Regle 3 - Accès à un état global sans synchronisation: Certaines propriétés de l'état global du système, imporantes pour le fonctionnement du solveur jusqu'à l'arret de son exécution doivent pouvoir etre accessible sans que l'ensemble du système ne s'arrete, et donc par conséquent les calculs. L'accès à ces informations globales doit pouvoir se faire sans interruption de l'execution.
+
+% Regle 4 -  Toute synchronisation inévitable doit etre soit très courte et peu fréquente
+
+% Les méthodes de krylov ne peuvent respecter la regle 1 a cause de .....
+% les méthodes de decomposition de domaine respectent les regles 1 et 2 mais sont lentes à converger.
+
+% Notre thèse se propose de combiner les exigences des regles 1 et 3, puis de deplacer le curseur entre de regle 4 à l'élimination complète du besoin de synchronisation.
+
+
+
 
 % \section{Programming models}
 
