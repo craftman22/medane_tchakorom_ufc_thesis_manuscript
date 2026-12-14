@@ -25,6 +25,21 @@
 \usepackage{adjustbox}
 \usepackage{soul}
 \usepackage{todonotes}
+\usepackage{mathtools}
+
+
+% Algirthm commands
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmicensure}{\textbf{Output:}}
+\algnewcommand{\AllReduce}[2]{\textsc{AllReduce}(#1,\, #2)}
+\algnewcommand{\ExchangeHalo}[1]{\textsc{ExchangeHalo}(#1)}
+\algrenewcommand{\algorithmiccomment}[1]{\hfill{\footnotesize$\triangleright$~#1}}
+
+% Math commands
+\DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+\DeclarePairedDelimiterXPP{\InnerSolver}[3]{\textproc{InnerSolver}}{(}{)}{}{#1,\, #2,\, #3}
+\DeclarePairedDelimiterXPP{\OuterSolver}[2]{\textproc{OuterSolver}}{(}{)}{}{#1,\, #2}
+
 
 %%-------------------
 %% You want to use the NatBib extension

@@ -1,68 +1,92 @@
 \chapter{Synchronous multisplitting and synchronous minimization}
 
-
-
+% 
+% 
+% 
 \begin{algorithm}
-\caption{Synchronous multisplitting and synchronous minimization}\label{alg:cap}
-\begin{algorithmic}
-\Require $n \geq 0$
-\Ensure $y = x^n$
-\State $y \gets 1$
-\State $X \gets x$
-\State $N \gets n$
-\While{$N \neq 0$}
-\If{$N$ is even}
-    \State $X \gets X \times X$
-    \State $N \gets \frac{N}{2}$  \Comment{This is a comment}
-\ElsIf{$N$ is odd}
-    \State $y \gets y \times X$
-    \State $N \gets N - 1$
-\EndIf
+\caption{\textbf{Synchronous multisplitting}}\label{alg:cap}
+\begin{algorithmic}[1]
+\Require Local block  $A_r$, $b_r$ on rank $r$ ($r \in \{1, \dots, p\})$ ; initial guess $x_r^{0}$ on rank $r$ ; tolerance $\epsilon$ ; 
+\Ensure $x_r$
+\State $x_r \gets x_r^{0} \in \mathbb{R}^{\frac{n}{p} \times 1}$
+\State $\beta \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ \Comment{Global communication, $\norm{b}$ is global}
+\State $k \gets 0$, \; $\rho \gets \infty$
+% \State $\norm{r^{(0)}}_2^2 \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ 
+\State $x_r^{(k+1)}  \gets \InnerSolver{A_r}{b_r}{x^{k}} $
+\While{$\rho \geq \varepsilon$}
+\State $\ExchangeHalo{x_r^{(k)}}$ \Comment{Exchange halo with all neighbors}
+\State $\rho \gets \sqrt{\AllReduce{\norm{b_r - A_r x_r^{(k+1)}}_2^2 }{+}} \; / \beta$ \Comment{Global communication}
+\State $k \gets k+1$
 \EndWhile
 \end{algorithmic}
 \end{algorithm}
 
 
-
+% 
+% 
+% 
 
 \begin{algorithm}
-\caption{Inner solver function}\label{alg:cap}
-\begin{algorithmic}
-\Require $n \geq 0$
-\Ensure $y = x^n$
-\State $y \gets 1$
-\State $X \gets x$
-\State $N \gets n$
-\While{$N \neq 0$}
-\If{$N$ is even}
-    \State $X \gets X \times X$
-    \State $N \gets \frac{N}{2}$  \Comment{This is a comment}
-\ElsIf{$N$ is odd}
-    \State $y \gets y \times X$
-    \State $N \gets N - 1$
-\EndIf
-\EndWhile
+\caption{\textbf{InnerSolver}}\label{alg:cap}
+\begin{algorithmic}[1]
+\Require Local block on rank $A_r$, $b_r$ on rank $r$ ($r \in \{0, \dots, p\})$ ; global iterate $x^{(k)}$ after halo exchange
+\Ensure $x_r^{(k+1)}$
+\State $rhs \gets b_r - \sum_{\substack{i=0 \\ i \neq r}}^{p} A_{ri}\, x_i^{(k)}$ \Comment{$A_{ri}$ are submatrices of $A_r$; $x_i^{(k)}$ are subvectors of $x^{(k)}$}  
+\State Solve $A_r x_r^{(k+1)} = rhs$ approximately with an iterative method \Comment{$x_r^{(k)}$ is used as initial guess}
+
+\State \Return $x_r^{(k+1)}$
 \end{algorithmic}
 \end{algorithm}
 
 
+% 
+% 
+% 
 
 \begin{algorithm}
-\caption{Outer Solver function}\label{alg:cap}
-\begin{algorithmic}
-\Require $n \geq 0$
-\Ensure $y = x^n$
-\State $y \gets 1$
-\State $X \gets x$
-\State $N \gets n$
-\While{$N \neq 0$}
-\If{$N$ is even}
-    \State $X \gets X \times X$
-    \State $N \gets \frac{N}{2}$  \Comment{This is a comment}
-\ElsIf{$N$ is odd}
-    \State $y \gets y \times X$
-    \State $N \gets N - 1$
-\EndIf
-\EndWhile
+\caption{\textbf{Synchronous multisplitting and synchronous minimization}}\label{alg:cap}
+\begin{algorithmic}[1]
+\Require Local block on rank $A_r$, $b_r$ on rank $r$ ($r \in \{1, \dots, p\})$ ; initial guess $x_r^{0}$ on rank $r$ ; tolerance $\epsilon$ ;
+\Ensure $x_r$
+\State $\Tilde{x} \gets Initial guess$
+\State $\beta \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ \Comment{Global communication, $\norm{b}$ is global}
+\State $S_r  \in \mathbb{R}^{\frac{n}{p} \times s}$
+\State $R_r  \in \mathbb{R}^{\frac{n}{p} \times s}$
+% \State $\norm{r^{(0)}}_2^2 \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ 
+\State $k \gets 0$, \; $\rho \gets \infty$
+\Repeat
+\State $ x^{(k)} \gets \Tilde{x} $
+\For{$j \gets 1$ \textbf{to} $s$ \textbf{step} $1$}
+    \State $x_r^{(k,j+1)}  \gets \InnerSolver{A_r}{b_r}{x^{(k,j)}} $
+    \State $S_r[:,j] \gets x_r^{(k,j+1)}$
+    \State $\ExchangeHalo{x_r^{(k,j+1)}}$ \Comment{Exchange halo with all neighbors}
+    \State $R_r[:,j] \gets \sum_{\substack{i=0}}^{p} A_{ri}\, x_i^{(k,j+1)} $ 
+\EndFor
+
+\State $ \alpha_r \gets \OuterSolver{R_r}{b_r} $
+\State $ \alpha \gets \AllReduce{\alpha_r}{+} $ \Comment{Each rank get the same $\alpha$}
+\State $ \Tilde{x_r} \gets S_r\, \alpha $
+\State $\ExchangeHalo{\Tilde{x_r}}$ \Comment{Exchange halo with all neighbors}
+\State $\rho \gets \sqrt{\AllReduce{\norm{b_r - A_r \Tilde{x_r}}_2^2 }{+}} \; / \beta$ \Comment{Global communication}
+\State $k \gets k+1$
+\Until{$\rho \leq \varepsilon$}
+
+\end{algorithmic}
+\end{algorithm}
+
+
+% 
+% 
+% 
+
+\begin{algorithm}
+\caption{\textbf{OuterSolver}}\label{alg:cap}
+\begin{algorithmic}[1]
+\Require Local $R_r$, $b_r$ on rank $r$ ($r \in \{0, \dots, p\})$
+\Ensure $\alpha_r$
+\State $G_r \gets R_r^\top R_r,\; with \;G_r \in \mathbb{R}^{s \times s} $
+\State $h_r \gets R_r^\top b_r, \; with \;h_r \in \mathbb{R}^{s \times 1}$
+\State Solve the least squares problem $G_r \alpha_r = h_r$ 
+\State \Return $\alpha_r$
 \end{algorithmic}
 \end{algorithm}
