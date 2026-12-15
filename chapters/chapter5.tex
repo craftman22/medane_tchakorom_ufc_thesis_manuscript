@@ -1,24 +1,38 @@
-\chapter{Synchronous multisplitting and synchronous minimization}
+\chapter{Synchronous multisplitting with synchronous minimization}
+
+
+\begin{itemize}
+    \item $A_r = [A_{r,0}, \dots,A_{r,p-1}]$
+    \item We denote by $\mathcal{N}(r) = \{\, i \neq r : A_{ri} \neq 0 \,\}$ the set of
+neighbours of rank $r$. Only the components of $x_i$, $i \in \mathcal{N}(r)$,
+coupled to block $r$ (the \emph{halo}) are needed to compute $\sum_{i \in \mathcal{N}(r)} A_{ri}\,x_i$.
+\end{itemize}
+ 
+
 
 % 
 % 
 % 
+
 \begin{algorithm}
-\caption{\textbf{Synchronous multisplitting}}\label{alg:cap}
+\caption{Synchronous multisplitting (block Jacobi)}\label{alg:SM}
 \begin{algorithmic}[1]
-\Require Local block  $A_r$, $b_r$ on rank $r$ ($r \in \{1, \dots, p\})$ ; initial guess $x_r^{0}$ on rank $r$ ; tolerance $\epsilon$ ; 
-\Ensure $x_r$
-\State $x_r \gets x_r^{0} \in \mathbb{R}^{\frac{n}{p} \times 1}$
+\Require On rank $r$ ($r \in \{0, \dots, p-1\})$:\;  $A_r \in \mathbb{R}^{n_r \times n}$, $b_r \in \mathbb{R}^{n_r}$  , \text{initial guess} $x_r^{(0)}$; tolerance $\varepsilon$; maximum iterations $k_{max}$  
+\Ensure $x_r^{(k)}$ with $\norm{b - A x^{(k)}}_2 / \norm{b}_2 < \varepsilon$ or $k = k_{max}$
 \State $\beta \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ \Comment{Global communication, $\norm{b}$ is global}
-\State $k \gets 0$, \; $\rho \gets \infty$
+\State $\ExchangeHalo{x_r^{(0)}}$
+\State $\rho \gets \sqrt{\AllReduce{\norm{b_r - A_r x^{(0)}}_2^2 }{+}} \; / \beta$
+\State $k \gets 0$
 % \State $\norm{r^{(0)}}_2^2 \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ 
-\State $x_r^{(k+1)}  \gets \InnerSolver{A_r}{b_r}{x^{k}} $
 \While{$\rho \geq \varepsilon$}
-\State $\ExchangeHalo{x_r^{(k)}}$ \Comment{Exchange halo with all neighbors}
-\State $\rho \gets \sqrt{\AllReduce{\norm{b_r - A_r x_r^{(k+1)}}_2^2 }{+}} \; / \beta$ \Comment{Global communication}
+\State $x_r^{(k+1)}  \gets \InnerSolver{A_r}{b_r}{x^{(k)}} $ \Comment{$x_r^{(k)}$ is initial guess}
+\State $\ExchangeHalo{x_r^{(k+1)}}$ \Comment{Exchange halo with all neighbors}
+\State $\rho \gets \sqrt{\AllReduce{\norm{b_r - A_r x^{(k+1)}}_2^2 }{+}} \; / \beta$ \Comment{Global communication}
 \State $k \gets k+1$
 \EndWhile
+\State \Return $x_r^{(k)}$
 \end{algorithmic}
+{\footnotesize \textit{Note. } $x$ without subscript is local part plus halo .\par}
 \end{algorithm}
 
 
@@ -27,15 +41,16 @@
 % 
 
 \begin{algorithm}
-\caption{\textbf{InnerSolver}}\label{alg:cap}
+\caption{\textproc{InnerSolver} on rank $r$}\label{alg:InnerSolver}
 \begin{algorithmic}[1]
-\Require Local block on rank $A_r$, $b_r$ on rank $r$ ($r \in \{0, \dots, p\})$ ; global iterate $x^{(k)}$ after halo exchange
-\Ensure $x_r^{(k+1)}$
-\State $rhs \gets b_r - \sum_{\substack{i=0 \\ i \neq r}}^{p} A_{ri}\, x_i^{(k)}$ \Comment{$A_{ri}$ are submatrices of $A_r$; $x_i^{(k)}$ are subvectors of $x^{(k)}$}  
-\State Solve $A_r x_r^{(k+1)} = rhs$ approximately with an iterative method \Comment{$x_r^{(k)}$ is used as initial guess}
-
-\State \Return $x_r^{(k+1)}$
+\Require $A_r = [A_{r,0}, \dots,A_{r,p-1}]$, $b_r$ ; halo-extended iterate $x$ ; inner tolerance $\varepsilon_{in}$; maximum iterations $\maxits$
+\Ensure New local iterate $y \in \mathbb{R}^{n_r} $
+\State $c_r \gets b_r - \sum_{i \in \mathcal{N}(r)} A_{ri}\, x_i$ \Comment{$\mathcal{N}(r) = \{ i \neq r : A_{ri} \neq 0 \}$}
+\State Solve $A_{r,r}\,y = c_r$ up to $\varepsilon_{in}$ or $\maxits$ \Comment{e.g GMRES}
+\State \Return $y$
 \end{algorithmic}
+\par\smallskip
+{\footnotesize \textit{Note. } $x$ or $\tilde{x}$ without subscript is local part plus halo .\par}
 \end{algorithm}
 
 
@@ -44,34 +59,31 @@
 % 
 
 \begin{algorithm}
-\caption{\textbf{Synchronous multisplitting and synchronous minimization}}\label{alg:cap}
+\caption{Synchronous multisplitting with synchronous minimization}\label{alg:SMSM}
 \begin{algorithmic}[1]
-\Require Local block on rank $A_r$, $b_r$ on rank $r$ ($r \in \{1, \dots, p\})$ ; initial guess $x_r^{0}$ on rank $r$ ; tolerance $\epsilon$ ;
-\Ensure $x_r$
-\State $\Tilde{x} \gets Initial guess$
+\Require On rank $r$ ($r \in \{0, \dots, p-1\})$:\;  $A_r \in \mathbb{R}^{n_r \times n}$, $b_r \in \mathbb{R}^{n_r}$  , \text{initial guess} $x_r^{(0)}$; tolerance $\varepsilon$; maximum iterations $k_{max}$; number of inner steps $s$
+\Ensure $x_r^{(k)}$ with $\norm{b - A x^{(k)}}_2 / \norm{b}_2 < \varepsilon$ or $k = k_{max}$
 \State $\beta \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ \Comment{Global communication, $\norm{b}$ is global}
-\State $S_r  \in \mathbb{R}^{\frac{n}{p} \times s}$
-\State $R_r  \in \mathbb{R}^{\frac{n}{p} \times s}$
-% \State $\norm{r^{(0)}}_2^2 \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ 
-\State $k \gets 0$, \; $\rho \gets \infty$
+\State $\tilde{x_r} \gets x_r^{(0)}$
+\State $\ExchangeHalo{\tilde{x_r}}$
+\State $k \gets 0$
 \Repeat
-\State $ x^{(k)} \gets \Tilde{x} $
-\For{$j \gets 1$ \textbf{to} $s$ \textbf{step} $1$}
-    \State $x_r^{(k,j+1)}  \gets \InnerSolver{A_r}{b_r}{x^{(k,j)}} $
-    \State $S_r[:,j] \gets x_r^{(k,j+1)}$
-    \State $\ExchangeHalo{x_r^{(k,j+1)}}$ \Comment{Exchange halo with all neighbors}
-    \State $R_r[:,j] \gets \sum_{\substack{i=0}}^{p} A_{ri}\, x_i^{(k,j+1)} $ 
+\State $ y^{(0)} \gets \tilde{x} $ \Comment{halo-extended}
+\For{$j \gets 1$ \textbf{to} $s$}
+    \State $y_r^{(j)}  \gets \InnerSolver{A_r}{b_r}{y^{(j-1)}} $
+    \State $\ExchangeHalo{y_r^{(j)}}$ 
+    \State $S_r[:,j] \gets y_r^{(j)}$;\;\; $R_r[:,j] \gets \sum_{\substack{i=0}}^{p-1} A_{ri}\, y_i^{(j)} $
 \EndFor
-
-\State $ \alpha_r \gets \OuterSolver{R_r}{b_r} $
-\State $ \alpha \gets \AllReduce{\alpha_r}{+} $ \Comment{Each rank get the same $\alpha$}
-\State $ \Tilde{x_r} \gets S_r\, \alpha $
-\State $\ExchangeHalo{\Tilde{x_r}}$ \Comment{Exchange halo with all neighbors}
-\State $\rho \gets \sqrt{\AllReduce{\norm{b_r - A_r \Tilde{x_r}}_2^2 }{+}} \; / \beta$ \Comment{Global communication}
+\State $ \alpha \gets \OuterSolver{R_r}{b_r} $\Comment{One "AllReduce" then local solve; each rank get the same $\alpha$}
+\State $ \tilde{x_r} \gets S_r\, \alpha $
+\State $\rho \gets \sqrt{\AllReduce{\norm{b_r - R_r \,\alpha}_2^2 }{+}} \; / \beta$ 
+\State $\ExchangeHalo{\tilde{x_r}}$ 
 \State $k \gets k+1$
-\Until{$\rho \leq \varepsilon$}
-
+\Until{$\rho < \varepsilon$} or {$k = k_{max}$}
+\State \Return $\tilde{x_r}$
 \end{algorithmic}
+\par\smallskip
+{\footnotesize \textit{Note. } $x$ or $\tilde{x}$ without subscript is local part plus halo .\par}
 \end{algorithm}
 
 
@@ -80,13 +92,30 @@
 % 
 
 \begin{algorithm}
-\caption{\textbf{OuterSolver}}\label{alg:cap}
+\caption{\textproc{Minimize}: $\alpha = \operatorname*{arg\,min}_{\alpha \in \mathbb{R}^s} \norm{b - R\alpha}_2$}\label{alg:OuterSolver}
 \begin{algorithmic}[1]
-\Require Local $R_r$, $b_r$ on rank $r$ ($r \in \{0, \dots, p\})$
-\Ensure $\alpha_r$
-\State $G_r \gets R_r^\top R_r,\; with \;G_r \in \mathbb{R}^{s \times s} $
-\State $h_r \gets R_r^\top b_r, \; with \;h_r \in \mathbb{R}^{s \times 1}$
-\State Solve the least squares problem $G_r \alpha_r = h_r$ 
-\State \Return $\alpha_r$
+\Require $G$, $h$ are the same on rank $r$ ($r \in \{0, \dots, p-1\})$
+\Ensure $\alpha$
+\State $G_r \gets R_r^\top R_r\;$ ; $ h_r \gets R_r^\top b_r $
+\State $(G,h) \gets \AllReduce{(G_r,h_r)}{+} $ \Comment{This takes one  "AllReduce" of $s^2 + s$ numbers}
+\State Solve $G \alpha = h$ 
+\State \Return $\alpha$
 \end{algorithmic}
 \end{algorithm}
+
+
+% Implementation notes
+% Implementation notes cover what the pseudocode leaves out. The algorithm says what is computed, and the notes say how it was actually done, so that readers can reproduce your results and trust your timings.
+
+% What belongs in them
+
+% Choices that affect results: stopping criterion, tolerances, initial guess, parameter values
+% Choices that affect performance: data structures, storage format, communication pattern, what is precomputed or reused
+% Cost: operations, memory and communication per iteration
+% Numerical safeguards: near-zero division, loss of orthogonality, rank deficiency
+% Environment: language, libraries and versions, compiler flags, hardware
+
+% Clarifies one line	Comment in the algorithm
+% Applies to the whole algorithm	Short note under it
+% Needs an explanation	Remark or paragraph right after it
+% Software, hardware, parameters	"Implementation details" subsection, usually at the start of the experiments

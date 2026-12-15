@@ -1,1 +1,41 @@
-\chapter{Asynchronous multisplitting and synchronous minimization}
+\chapter{Asynchronous multisplitting with synchronous minimization}
+
+
+
+
+% 
+% 
+% 
+
+\begin{algorithm}
+\caption{Asynchronous multisplitting with synchronous minimization}\label{alg:AMSM}
+\begin{algorithmic}[1]
+\Require On rank $r$ ($r \in \{0, \dots, p-1\})$:\;  $A_r \in \mathbb{R}^{n_r \times n}$, $b_r \in \mathbb{R}^{n_r}$  , \text{initial guess} $x_r^{(0)}$; tolerance $\varepsilon$; maximum iterations $k_{max}$; number of inner steps $s$
+\Ensure $x_r^{(k)}$ with $\norm{b - A x^{(k)}}_2 / \norm{b}_2 < \varepsilon$ or $k = k_{max}$
+\State $\beta \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ \Comment{Global communication, $\norm{b}$ is global}
+\State $\tilde{x_r} \gets x_r^{(0)}$
+\State $\ExchangeHalo{\tilde{x_r}}$
+\State $k \gets 0$
+\Repeat
+\State $ y^{(0)} \gets \tilde{x} $ \Comment{halo-extended}
+\For{$j \gets 1$ \textbf{to} $s$}
+    \State $y_r^{(j)}  \gets \InnerSolver{A_r}{b_r}{y^{(j-1)}} $
+    \State $\ExchangeHalo{y_r^{(j)}}$ 
+    \State $S_r[:,j] \gets y_r^{(j)}$;\;\; $R_r[:,j] \gets \sum_{\substack{i=0}}^{p-1} A_{ri}\, y_i^{(j)} $
+\EndFor
+\State $ \alpha \gets \OuterSolver{R_r}{b_r} $\Comment{One "AllReduce" then local solve; each rank get the same $\alpha$}
+\State $ \tilde{x_r} \gets S_r\, \alpha $
+\State $\rho \gets \sqrt{\AllReduce{\norm{b_r - R_r \,\alpha}_2^2 }{+}} \; / \beta$ 
+\State $\ExchangeHalo{\tilde{x_r}}$ 
+\State $k \gets k+1$
+\Until{$\rho < \varepsilon$} or {$k = k_{max}$}
+\State \Return $\tilde{x_r}$
+\end{algorithmic}
+\par\smallskip
+{\footnotesize \textit{Note. } $x$ or $\tilde{x}$ without subscript is local part plus halo .\par}
+\end{algorithm}
+
+
+% 
+% 
+% 
