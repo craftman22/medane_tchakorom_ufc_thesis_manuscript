@@ -1,7 +1,14 @@
 \chapter{Asynchronous multisplitting with synchronous minimization}
 
 
-
+\begin{itemize}
+    \item $A_r = [A_{r,0}, \dots,A_{r,p-1}]$
+    \item We denote by $\mathcal{N}(r) = \{\, i \neq r : A_{ri} \neq 0 \,\}$ the set of
+neighbours of rank $r$. Only the components of $x_i$, $i \in \mathcal{N}(r)$,
+coupled to block $r$ (the \emph{halo}) are needed to compute $\sum_{i \in \mathcal{N}(r)} A_{ri}\,x_i$.
+    \item Assumptions are: FIFO communication model, bounded delays for messages
+    \item There is another choice of implementation involving time-based multisplitting iterations - check it
+\end{itemize}
 
 % 
 % 
@@ -17,12 +24,18 @@
 \State $\ExchangeHalo{\tilde{x_r}}$
 \State $k \gets 0$
 \Repeat
-\State $ y^{(0)} \gets \tilde{x} $ \Comment{halo-extended}
+\State $ \hat{y} \gets \tilde{x} $ \Comment{halo-extended}
+\LineComment{asynchronous phase, rank r newer waits for it's neighbors}
 \For{$j \gets 1$ \textbf{to} $s$}
-    \State $y_r^{(j)}  \gets \InnerSolver{A_r}{b_r}{y^{(j-1)}} $
-    \State $\ExchangeHalo{y_r^{(j)}}$ 
-    \State $S_r[:,j] \gets y_r^{(j)}$;\;\; $R_r[:,j] \gets \sum_{\substack{i=0}}^{p-1} A_{ri}\, y_i^{(j)} $
+    \State $y_r^{(j)}  \gets \InnerSolver{A_r}{b_r}{\hat{y}} $
+    \State $ \Isendhalo{y_r^{(j)}} $ 
+    \State $S_r[:,j] \gets y_r^{(j)}$
+    \State $ \hat{y} \gets \bigl[\, y_r^{(j)};\; \, y_i^{(\tau_{ri}(j))}, \ i \in \mathcal{N}(r) \,\bigr]  $ 
 \EndFor
+\LineComment{synchronous phase: all ranks meet here}
+\State $\WaitAll$ \Comment{All sending complete and old messages are discarded}
+\State $ \ExchangeHalo{S_r} $
+\State $ R_r \gets A_r S $
 \State $ \alpha \gets \OuterSolver{R_r}{b_r} $\Comment{One "AllReduce" then local solve; each rank get the same $\alpha$}
 \State $ \tilde{x_r} \gets S_r\, \alpha $
 \State $\rho \gets \sqrt{\AllReduce{\norm{b_r - R_r \,\alpha}_2^2 }{+}} \; / \beta$ 

@@ -33,13 +33,17 @@
 \renewcommand{\algorithmicensure}{\textbf{Output:}}
 \algnewcommand{\AllReduce}[2]{\textsc{AllReduce}(#1,\, #2)}
 \algnewcommand{\ExchangeHalo}[1]{\textsc{ExchangeHalo}(#1)}
+\algnewcommand{\Isendhalo}[1]{\textsc{ISendHalo}(#1)}
+\algnewcommand{\WaitAll}[0]{\textsc{WaitAll}()}
 \algrenewcommand{\algorithmiccomment}[1]{\hfill{\footnotesize$\triangleright$~#1}}
+\algnewcommand{\LineComment}[1]{\Statex \hspace{\algorithmicindent}{\footnotesize$\triangleright$~\textit{#1}}}
 
 % Math commands
 \DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
 \DeclarePairedDelimiterXPP{\InnerSolver}[3]{\textproc{InnerSolver}}{(}{)}{}{#1,\, #2,\, #3}
 \DeclarePairedDelimiterXPP{\OuterSolver}[2]{\textproc{Minimize}}{(}{)}{}{#1,\, #2}
 \newcommand{\maxits}{\mathit{max\_its}}
+
 
 
 %%-------------------
