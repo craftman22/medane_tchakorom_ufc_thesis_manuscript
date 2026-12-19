@@ -200,3 +200,166 @@
 
 \end{algorithmic}
 \end{algorithm}
+
+
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{ConvDetection (1/3)} on rank $r$}\label{alg:ConvDetection1}
+\begin{algorithmic}[1]
+\Require 
+\Ensure 
+\ForAll{$P_i, i \in \{1, \dots, N   \}  $}
+  \State $ \InitializeState $
+  \State $ \UnderTh \gets \False  $
+  \State $ \PhaseTag \gets 0 $
+  \Repeat
+    \State $\dots$iterative process, data sendings and evaluation of $ \UnderTh \dots$
+    \If{ $ \Statevar = \NORMAL $ }
+        \If{ $ \UnderTh = \False $ }
+            \State $ \ReinitializePPer $
+        \Else
+            \If{ $ \PseudoPerBeg = \False $}
+                \State $\PseudoPerBeg \gets \True$ 
+            \Else
+                \If{ $ \PseudoPerEnd = \True $ }
+                    \State $ \LocalCV \gets \True $
+                    \If{ $ \NbNotRecvd = 0 $ }
+                        \State $ \ElectedNode \gets \True  $
+                        \State $ \InitializeVerif $
+                        \State Broadcast a verification message to all its neighbors
+                        \State $ \Statevar \gets \VERIF $
+                    \Else
+                        \If{ $ \NbNotRecvd = 1$}
+                            \State  Send a $\PartialCV$ message to the neighbor corresponding to the unique cell of $\RecvdPCV[]$ being $\False$
+                            \State $ \PartialCVSent \gets \True$
+                            \State $ \Statevar \gets \WAITForV $ 
+                        \EndIf
+                    \EndIf
+                \Else
+                    \If{ all the cells  of $\NewerDep[]$ are $true$}
+                        \State $ \PseudoPerEnd \gets \True $
+                    \EndIf
+                \EndIf
+            \EndIf
+        \EndIf
+    \ElsIf{ $ \Statevar = \WAITForV $ }
+        \State $\dots$ see next algorithm (2/3)$\dots$
+    \ElsIf{ $ \Statevar = \VERIF $ }
+        \State $\dots$ see next algorithm (3/3)$\dots$
+    \EndIf 
+  \Until{ $\Statevar = \FINISHED $}
+
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{ConvDetection (2/3)} on rank $r$}\label{alg:ConvDetection2}
+\begin{algorithmic}[1]
+\Require 
+\Ensure 
+\ForAll{$P_i, i \in \{1, \dots, N   \}  $}
+  \State $ \InitializeState $
+  \State $ \UnderTh \gets \False  $
+  \State $ \PhaseTag \gets 0 $
+  \Repeat
+    \State $\dots$iterative process, data sendings and evaluation of $ \UnderTh \dots$
+    \If{ $ \Statevar = \NORMAL $ }
+       \State $\dots$see algorithm(1/1)$\dots$
+    \ElsIf{ $ \Statevar = \WAITForV $ }
+        \If{ $ \UnderTh = \False $ }
+            \State $\LocalCV \gets \False $
+        \EndIf
+    \ElsIf{ $ \Statevar = \VERIF $ }
+        \If{ $\ElectedNode = \True $}
+            \If{ $ \UnderTh = \False \;\algor\; \LocalCV = \False \;\algor\; $ at least one cell $\Resps[]$ is negative } 
+                \State $ \PhaseTag \gets \PhaseTag + 1 $
+                \State Broadcast a negative verdict message to all its neighbors
+                \State $\InitializeState$
+            \Else
+                \If{$ \PseudoPerEnd = \True $}
+                    \If{there are no more $O$ in $\Resps[]$}
+                        \If{all the cells of $\Resps[]$ are positive}
+                            \State Broadcast a positive verdict message to all its neighbors
+                            \State $\Statevar \gets \FINISHED$ 
+                        \Else
+                            \State $\PhaseTag \gets \PhaseTag + 1$
+                            \State Broadcast a negative verdict message to all its neighbors
+                            \State $\InitializeState$
+                        \EndIf
+                    \EndIf
+                \Else
+                    \If{all the cells of $\NewerDep[]$ are $\True$}
+                        \State $\PseudoPerEnd \gets \True$
+                    \EndIf
+                \EndIf
+            \EndIf
+        \Else
+            \State $\dots$see algorithm (3/3)$\dots$
+        \EndIf
+    \EndIf 
+  \Until{ $\Statevar = \FINISHED $}
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{ConvDetection (3/3)} on rank $r$}\label{alg:ConvDetection3}
+\begin{algorithmic}[1]
+\Require 
+\Ensure 
+\ForAll{$P_i, i \in \{1, \dots, N   \}  $}
+  \State $ \InitializeState $
+  \State $ \UnderTh \gets \False  $
+  \State $ \PhaseTag \gets 0 $
+  \Repeat
+    \State $\dots$iterative process, data sendings and evaluation of $ \UnderTh \dots$
+    \If{ $ \Statevar = \NORMAL $ }
+        \State $\dots$ see next algorithm (1/3)$\dots$
+    \ElsIf{ $ \Statevar = \WAITForV $ }
+        \State $\dots$ see next algorithm (2/3)$\dots$
+    \ElsIf{ $ \Statevar = \VERIF $ }
+        \If{$\ElectedNode \gets \True$}
+            \State $\dots$ see next algorithm (2/3)$\dots$
+        \Else
+            \If{$\ResponseSent = \False $}
+                \If{$\UnderTh = \False \;\algor\; \LocalCV = \False \;\algor\; $ at least one cell of $\Resps[]$ is negative }
+                    \State Send a negative response to the asking neighbor \Comment{By construction, that is the neighbor to which has been sent the last $\PartialCV$ message $ \Leftrightarrow \False$ cell of $\RecvdPCV[]$}
+                    \State $\ResponseSent \gets \True$
+                \Else
+                    \If{ $\PseudoPerEnd = \True $ }
+                        \If{there remains only one $0$ in $\Resps[]$} \Comment{That last $0$ is located in the cell of the asking neighbor}
+                            \If{the other cells of $\Resps[]$ are all positive}
+                                \State Send a positive response to the asking neighbor
+                            \Else
+                                \State Send a negative response to the asking neighbor
+                            \EndIf
+                            \State $\ResponseSent \gets \True$
+                        \EndIf
+                    \Else
+                        \If{all the cells of $NewerDep[]$ are $\True$}
+                            \State $\PseudoPerEnd \gets \True$
+                        \EndIf
+                    \EndIf
+                \EndIf
+            \EndIf
+        \EndIf
+    \EndIf 
+  \Until{ $\Statevar = \FINISHED $}
+
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+

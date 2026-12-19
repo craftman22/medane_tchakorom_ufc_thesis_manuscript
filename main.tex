@@ -18,7 +18,8 @@
 \usepackage{algorithm}
 % \usepackage{algorithmic}
 % \usepackage{algcompatible}
-\usepackage{algpseudocode}
+% \usepackage{algpseudocode}
+\usepackage[noEnd=false]{algpseudocodex}
 \usepackage{lscape} 
 \usepackage{multirow}
 \usepackage{xcolor}
@@ -40,6 +41,8 @@
 
 
 % Global convergence detection functions and utilities
+
+\algnewcommand{\ConvDetection}[0]{\textsc{ConvDetection}()}
 \algnewcommand{\RecvVerdict}[0]{\textsc{RecvVerdict}()}
 \algnewcommand{\RecvResponse}[0]{\textsc{RecvResponse}()}
 \algnewcommand{\RecvVerification}[0]{\textsc{RecvVerification}()}
@@ -56,6 +59,7 @@
 
 
 
+\newcommand{\UnderTh}{\mathit{UnderTh}}
 \newcommand{\SrcTag}{\mathit{SrcTag}}
 \newcommand{\SrcNode}{\mathit{SrcNode}}
 \newcommand{\SrcVerdict}{\mathit{SrcVerdict}}
@@ -64,6 +68,7 @@
 \newcommand{\PhaseTag}{\mathit{PhaseTag}}
 \newcommand{\NbNotRecvd}{\mathit{NbNotRecvd}}
 \newcommand{\PartialCVSent}{\mathit{PartialCVSent}}
+\newcommand{\PartialCV}{\mathit{PartialCV}}
 \newcommand{\MyRank}{\mathit{MyRank}}
 \newcommand{\ElectedNode}{\mathit{ElectedNode}}
 \newcommand{\SrcIter}{\mathit{SrcIter}}
