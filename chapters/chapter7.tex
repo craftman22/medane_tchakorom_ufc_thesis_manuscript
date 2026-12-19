@@ -1,1 +1,202 @@
 \chapter{Asynchronous multisplitting and asynchronous minimization}
+
+
+% 
+% 
+% 
+
+\begin{algorithm}
+\caption{Asynchronous multisplitting with asynchronous minimization}\label{alg:AMAM}
+\begin{algorithmic}[1]
+\Require On rank $r$ ($r \in \{0, \dots, p-1\})$:\;  $A_r \in \mathbb{R}^{n_r \times n}$, $b_r \in \mathbb{R}^{n_r}$  , \text{initial guess} $x_r^{(0)}$; tolerance $\varepsilon$; maximum iterations $k_{max}$; number of inner steps $s$
+\Ensure $x_r^{(k)}$ with $\norm{b - A x^{(k)}}_2 / \norm{b}_2 < \varepsilon$ or $k = k_{max}$
+\State $\beta \gets \sqrt{\AllReduce{\norm{b_r}_2^2 }{+}}$ \Comment{Global communication, $\norm{b}$ is global}
+\State $\tilde{x_r} \gets x_r^{(0)}$
+\State $\ExchangeHalo{\tilde{x_r}}$
+\State $k \gets 0$
+\Repeat
+\State $ \hat{y} \gets \tilde{x} $ \Comment{halo-extended}
+\LineComment{asynchronous phase, rank r newer waits for it's neighbors}
+\For{$j \gets 1$ \textbf{to} $s$}
+    \State $y_r^{(j)}  \gets \InnerSolver{A_r}{b_r}{\hat{y}} $
+    \State $ \Isendhalo{y_r^{(j)}} $ 
+    \State $S_r[:,j] \gets y_r^{(j)}$
+    \State $ \hat{y} \gets \bigl[\, y_r^{(j)};\; \, y_i^{(\tau_{ri}(j))}, \ i \in \mathcal{N}(r) \,\bigr]  $ 
+\EndFor
+\LineComment{synchronous phase: all ranks meet here}
+\State $\WaitAll$ \Comment{All sending complete and old messages are discarded}
+\State $ \ExchangeHalo{S_r} $
+\State $ R_r \gets A_r S $
+\State $ \alpha \gets \OuterSolver{R_r}{b_r} $\Comment{One "AllReduce" then local solve; each rank get the same $\alpha$}
+\State $ \tilde{x_r} \gets S_r\, \alpha $
+\State $\rho \gets \sqrt{\AllReduce{\norm{b_r - R_r \,\alpha}_2^2 }{+}} \; / \beta$ 
+\State $\ExchangeHalo{\tilde{x_r}}$ 
+\State $k \gets k+1$
+\Until{$\rho < \varepsilon$} or {$k = k_{max}$}
+\State \Return $\tilde{x_r}$
+\end{algorithmic}
+\par\smallskip
+{\footnotesize \textit{Note. } $x$ or $\tilde{x}$ without subscript is local part plus halo .\par}
+\end{algorithm}
+
+
+% 
+% 
+% 
+
+
+% 
+% 
+% 
+
+\begin{algorithm}
+\caption{\textproc{RecvVerdict} on rank $r$}\label{alg:RcvVerdict}
+\begin{algorithmic}[1]
+\Require Extract $\SrcNode$, $\SrcTag$ and $\SrcVerdict$ from the message
+\Ensure 
+\If{$\SrcVerdict$ is positive}
+    \State $\Statevar \gets \FINISHED  $
+\Else
+    \State $\InitializeState$
+    \State $ \PhaseTag \gets \SrcTag $
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{RecvResponse} on rank $r$}\label{alg:RcvResponse}
+\begin{algorithmic}[1]
+\Require Extract $\SrcNode$, $\SrcTag$ and $\SrcResp$ from the message
+\Ensure 
+\State $\SrcIndNeig \gets $ corresponding index of $\SrcNode$ in the list of neighbors of the current node ($-1$ if not in the list)
+\If{$\SrcIndNeig \geq 0 $ \; \algand \; $\PhaseTag = \SrcTag$}
+    \State $ \Resps[ \SrcIndNeig] \gets \SrcResp  $
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{RecvVerification} on rank $r$}\label{alg:RecvVerification}
+\begin{algorithmic}[1]
+\Require Extract $\SrcNode$, $\SrcTag$ from the message
+\Ensure 
+\If{$\SrcTag = \PhaseTag + 1 $}
+    \State $\InitializeVerif$
+    \State $\Statevar \gets \VERIF$
+    \State Broadcast the verification message to all its neighbors but $\SrcNode$
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{RecvPartialCV} on rank $r$}\label{alg:RecvPartialCV}
+\begin{algorithmic}[1]
+\Require Extract $\SrcNode$ and $\SrcTag$ from the message
+\Ensure 
+\State $\SrcIndNeig \gets$ corresponding index of $\SrcNode$ in the list of neighbors of the current node ($-1$ if not in the list)
+\If{$\SrcIndNeig \geq 0 \; \algand \; \SrcTag = \PhaseTag $}
+    \State $\RecvdPCV[\SrcIndNeig] \gets \True$ 
+    \State $\NbNotRecvd \gets \NbNotRecvd - 1$
+    % \ChooseLeader{\MyRank}{\SrcNode} = \MyRank 
+    \If{$ \NbNotRecvd = 0 \; \algand \; \PartialCVSent = \True \; \algand \;  $} \Comment{Missing condition, correct it later}
+        \State $ \ElectedNode \gets \True $
+        \State $ \InitializeVerif $
+        \State \text{Broadcast a verification message to all its neighbors}
+        \State $ \Statevar \gets \VERIF  $
+    \EndIf
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{RecvDataDependency} on rank $r$}\label{alg:RecvDataDependency}
+\begin{algorithmic}[1]
+\Require Extract $\SrcNode$, $\SrcIter \;\text{and}\; \SrcTag$ from the message
+\Ensure 
+\State $\SrcIndDep \gets$ corresponding index of $\SrcNode$ in the list of dependencies of the current node ($-1$ if not in the list)
+\If{$\SrcIndDep \geq 0 $}
+    \If{$ \LastIter[\SrcIndDep] < \SrcIter \; \algand \; ( \Statevar \neq  \VERIF \; \algor \; \SrcTag = \PhaseTag )   $} 
+        \State Put the data in the message at their corresponding place according to $ \SrcIndDep $ in the local data array used for the computations
+        \State $ \LastIter[\SrcIndDep] \gets \SrcIter   $
+        \State $\NewerDep[\SrcIndDep] \gets \True    $
+    \EndIf
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{InitializeVerif} on rank $r$}\label{alg:InitializeVerif}
+\begin{algorithmic}[1]
+\Require 
+\Ensure 
+\State $ \ReinitializePPer  $
+\State $ \PhaseTag \gets \PhaseTag + 1 $
+\For{ $ \Idx \gets 0 \;\textbf{to}\; \NbNeig - 1 $}
+    \State $ \Resps[\Idx] \gets 0   $
+\EndFor
+\State $ \ResponseSent \gets \False   $
+\end{algorithmic}
+\end{algorithm}
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{ReinitializePPer} on rank $r$}\label{alg:ReinitializePPer}
+\begin{algorithmic}[1]
+\Require 
+\Ensure 
+\State $ \PseudoPerBeg \gets \False  $
+\State $ \PseudoPerEnd \gets \False  $
+\For{ $ \Idx \gets 0 \;\textbf{to}\; \NbNeig - 1 $}
+    \State $ \NewerDep[\Idx] \gets \False   $
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+
+% 
+% 
+% 
+\begin{algorithm}
+\caption{\textproc{InitializeState} on rank $r$}\label{alg:InitializeState}
+\begin{algorithmic}[1]
+\Require 
+\Ensure 
+\State $ \NbNotRecvd \gets \NbNeig  $
+\For{ $ \Idx \gets 0 \;\textbf{to}\; \NbNeig - 1 $}
+    \State $ \RecvdPCV[\Idx] \gets \False   $
+\EndFor
+\State $ \ElectedNode \gets \False  $
+\State $ \LocalCV \gets \False  $
+\State $ \PartialCVSent \gets \False  $
+\State $ \ReinitializePPer  $
+\State $ \Statevar \gets \NORMAL  $
+
+\end{algorithmic}
+\end{algorithm}

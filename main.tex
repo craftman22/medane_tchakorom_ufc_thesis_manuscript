@@ -38,6 +38,65 @@
 \algrenewcommand{\algorithmiccomment}[1]{\hfill{\footnotesize$\triangleright$~#1}}
 \algnewcommand{\LineComment}[1]{\Statex \hspace{\algorithmicindent}{\footnotesize$\triangleright$~\textit{#1}}}
 
+
+% Global convergence detection functions and utilities
+\algnewcommand{\RecvVerdict}[0]{\textsc{RecvVerdict}()}
+\algnewcommand{\RecvResponse}[0]{\textsc{RecvResponse}()}
+\algnewcommand{\RecvVerification}[0]{\textsc{RecvVerification}()}
+\algnewcommand{\InitializeState}[0]{\textsc{InitializeState}()}
+\algnewcommand{\InitializeVerif}[0]{\textsc{InitializeVerif}()}
+\algnewcommand{\ReinitializePPer}[0]{\textsc{ReinitializePPer}()}
+\algnewcommand{\RecvPartialCV}[0]{\textsc{RecvPartialCV}()}
+\algnewcommand{\RecvDataDependency}[0]{\textsc{RecvDataDependency}()}
+\algnewcommand{\ChooseLeader}[2]{\textsc{ChooseLeader}(#1,\, #2)}
+
+
+
+
+
+
+
+\newcommand{\SrcTag}{\mathit{SrcTag}}
+\newcommand{\SrcNode}{\mathit{SrcNode}}
+\newcommand{\SrcVerdict}{\mathit{SrcVerdict}}
+\newcommand{\SrcResp}{\mathit{SrcResp}}
+\newcommand{\SrcIndNeig}{\mathit{SrcIndNeig}}
+\newcommand{\PhaseTag}{\mathit{PhaseTag}}
+\newcommand{\NbNotRecvd}{\mathit{NbNotRecvd}}
+\newcommand{\PartialCVSent}{\mathit{PartialCVSent}}
+\newcommand{\MyRank}{\mathit{MyRank}}
+\newcommand{\ElectedNode}{\mathit{ElectedNode}}
+\newcommand{\SrcIter}{\mathit{SrcIter}}
+\newcommand{\SrcIndDep}{\mathit{SrcIndDep}}
+\newcommand{\NbNeig}{\mathit{NbNeig}}
+\newcommand{\ResponseSent}{\mathit{ResponseSent}}
+\newcommand{\Idx}{\mathit{Idx}}
+\newcommand{\PseudoPerBeg}{\mathit{PseudoPerBeg}}
+\newcommand{\PseudoPerEnd}{\mathit{PseudoPerEnd}}
+\newcommand{\LocalCV}{\mathit{LocalCV}}
+
+
+
+\newcommand{\Statevar}{\mathit{State}}
+\newcommand{\Resps}{\mathit{Resps}}
+\newcommand{\LastIter}{\mathit{LastIter}}
+\newcommand{\NewerDep}{\mathit{NewerDep}}
+
+
+\newcommand{\RecvdPCV}{\mathit{RecvdPCV}}
+
+\newcommand{\FINISHED}{\mathit{FINISHED}}
+\newcommand{\VERIF}{\mathit{VERIF}}
+\newcommand{\NORMAL}{\mathit{NORMAL}}
+\newcommand{\WAITForV}{\mathit{WAIT4V}}
+
+
+\newcommand{\algand}{\textbf{and}}
+\newcommand{\algor}{\textbf{or}}
+\newcommand{\algnot}{\textbf{not}}
+\newcommand{\True}{\mathit{true}}
+\newcommand{\False}{\mathit{false}}
+
 % Math commands
 \DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
 \DeclarePairedDelimiterXPP{\InnerSolver}[3]{\textproc{InnerSolver}}{(}{)}{}{#1,\, #2,\, #3}
